@@ -22,6 +22,7 @@ Il s'installe pour ton utilisateur (sans droits administrateur) et **contient le
 
 | Version | À retenir |
 |---|---|
+| **1.0.4** | **Mot d'appel obligatoire** (« ok » / « hey » avant le nom — fini les faux déclenchements par un jeu ou un ami), confiance du nom mot par mot plus stricte (seuil 0,75 par défaut), colonne **Confiance** et « scène changée en dehors de Régis » dans l'historique, et **verrou des sources** (cadenas : Régis refuse de la masquer et la réaffiche aussitôt si autre chose la masque). |
 | **1.0.3** | Correction : replier une scène ne dessine plus le texte des lignes hors de la carte ; les cartes du dessous suivent exactement le repli. |
 | **1.0.2** | **Fenêtre à 60 FPS** : listes dessinées sur une seule surface, défilement adouci, dépliage et glisser-déposer animés. Changement de thème 704 → 15 ms. |
 | **1.0.1** | **Boost du micro + indicateur de niveau en direct** pour les micros faibles (ne change que ce que Régis entend, jamais OBS). |
@@ -38,7 +39,7 @@ Notes complètes : [Releases](../../releases).
 
 ## Commandes vocales
 
-Forme générale : **`[ok|hey] <nom de l'assistant> <commande>`** — par exemple *« ok Régis mets Gameplay »*.
+Forme générale : **`ok|hey <nom de l'assistant> <commande>`** — le mot d'appel est **obligatoire** (*« oye »* marche aussi en espagnol). Par exemple *« ok Régis mets Gameplay »*. Le nom seul ne fait rien.
 
 | | Français | English | Español |
 |---|---|---|---|
@@ -54,7 +55,7 @@ Forme générale : **`[ok|hey] <nom de l'assistant> <commande>`** — par exempl
 Remarques :
 - **C'est le verbe qui décide de ce que tu vises.** *« mets »* ne cherche que dans les **scènes** ; *« affiche / cache »* ne cherche que dans les **sources de la scène actuellement affichée** ; *« coupe / monte / baisse »* ne cherchent que dans les **sons**. Une scène et un overlay peuvent porter le même nom sans aucune confusion.
 - Les noms sont comparés avec souplesse (casse, accents et ponctuation ignorés, petites fautes tolérées), et un seul mot d'un nom suffit (*« chatting »* pour *« Just Chatting »*).
-- Si Régis n'est pas sûr, **il ne fait rien** et le note dans l'historique.
+- Si Régis n'est pas sûr, **il ne fait rien** et le note dans l'historique avec sa **confiance**. Le mot d'appel et **chaque mot du nom** doivent individuellement atteindre le *seuil de confiance* (0,75 par défaut) ; le reste de la phrase doit l'atteindre en moyenne.
 - Chaque type de commande peut être désactivé dans les réglages. **Les commandes de stream sont désactivées par défaut.**
 - Pendant que Régis parle, le micro est coupé : il ne se déclenche jamais sur sa propre voix.
 
@@ -62,7 +63,7 @@ Remarques :
 
 Ouvre-la depuis l'icône de la zone de notification. En-tête : état, dernière phrase entendue, **Pause**, **Actualiser**, **Réglages** et un **bouton ☀/☾ pour passer du thème clair au thème sombre**.
 
-- **Scènes** — toutes tes scènes comme dans OBS, avec leurs sources dessous (clique sur une scène pour la déplier). Donne un **surnom** à n'importe quel nom : clique sur **+ Surnom**, écris un mot, Entrée. Les noms que le modèle vocal ne peut pas entendre sont signalés par ⚠ — un surnom règle le problème. **Glisse la poignée ⠿ pour réordonner** les scènes ou les sources (l'ordre est mémorisé par l'appli ; OBS n'est pas modifié).
+- **Scènes** — toutes tes scènes comme dans OBS, avec leurs sources dessous (clique sur une scène pour la déplier). Donne un **surnom** à n'importe quel nom : clique sur **+ Surnom**, écris un mot, Entrée. Les noms que le modèle vocal ne peut pas entendre sont signalés par ⚠ — un surnom règle le problème. **Glisse la poignée ⠿ pour réordonner** les scènes ou les sources (l'ordre est mémorisé par l'appli ; OBS n'est pas modifié). Chaque source a un **cadenas** 🔒 (à gauche de « + Surnom ») : une source verrouillée ne peut pas être masquée — Régis refuse « cache / masque » dessus, et si autre chose la masque (un clic dans OBS, un raccourci, un plugin), Régis la réaffiche aussitôt et l'écrit dans l'historique. Verrouiller une source masquée l'affiche. Les verrous sont par scène + source et surveillés seulement quand Régis écoute.
 - **Sons** — tes sources audio avec un bouton **Actif / Coupé** en un clic, et des surnoms.
 - **Réponses de Régis** — pour chaque action, choisis la phrase que Régis dit (`{scène}` / `{source}` sont remplacés par le nom) et/ou **ton propre fichier son** (wav/mp3, joué à la place de la voix). ▶ permet d'écouter. Ou choisis *juste un bip* ou *silence*.
 - **Historique** — tout ce qui a été entendu et ce qui en a été fait.
@@ -90,7 +91,7 @@ Le modèle vocal réserve environ 390 Mo de mémoire *engagée* ; Windows ne gar
 
 ## Dépannage
 
-- **Régis ne réagit pas / rarement** — ouvre les réglages et parle : l'**indicateur de niveau du micro** doit atteindre la zone verte. S'il indique *trop faible*, augmente le **boost du micro** (cela ne change que ce que Régis entend, pas l'audio de ton OBS). Regarde aussi l'onglet **Historique** : *« Pas assez sûr »* → baisse le *seuil de confiance*. Toujours rien → décoche **Économiser le processeur**.
+- **Régis ne réagit pas / rarement** — ouvre les réglages et parle : l'**indicateur de niveau du micro** doit atteindre la zone verte. S'il indique *trop faible*, augmente le **boost du micro** (cela ne change que ce que Régis entend, pas l'audio de ton OBS). Regarde aussi l'onglet **Historique** : *« Pas assez sûr »* → regarde la colonne **Confiance** et baisse le *seuil de confiance* si besoin (0,75 par défaut). Toujours rien → décoche **Économiser le processeur**.
 - **⚠ « Régis ne peut pas entendre ce nom »** — le modèle vocal ne connaît pas ce mot (ex. `Texte (GDI+) 2`). Ajoute un surnom avec un mot courant.
 - **Connexion à OBS impossible** — OBS doit être ouvert avec le serveur WebSocket activé ; vérifie le port et le mot de passe.
 - **Le nom de l'assistant affiche un avertissement** — il est inconnu du modèle vocal ou trop proche d'un mot de commande. Essaie une autre orthographe ou un autre nom.

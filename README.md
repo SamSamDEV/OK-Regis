@@ -22,6 +22,7 @@ It installs for your user (no administrator rights) and **includes the voice mod
 
 | Version | Highlights |
 |---|---|
+| **1.0.4** | **Wake word mandatory** ("ok" / "hey" before the name — no more false triggers from games or friends), stricter per-word name confidence (default threshold 0.75), **Confidence column** and "scene changed outside Régis" in the history, and **source lock** (padlock: Régis refuses to hide it and shows it again instantly if anything else hides it). |
 | **1.0.3** | Fix: folding a scene no longer draws row text outside the card; cards below follow the fold exactly. |
 | **1.0.2** | **60 FPS window**: lists drawn on a single surface, smooth scrolling, animated expand/collapse and drag & drop. Theme switch 704 → 15 ms. |
 | **1.0.1** | **Microphone boost + live level meter** for quiet microphones (affects only what Régis hears, never OBS). |
@@ -38,7 +39,7 @@ Full notes: [Releases](../../releases).
 
 ## Voice commands
 
-General form: **`[ok|hey] <assistant name> <command>`** — for example *"ok Régis switch to Gameplay"*.
+General form: **`ok|hey <assistant name> <command>`** — the wake word is **mandatory** (*"oye"* also works in Spanish). For example *"ok Régis switch to Gameplay"*. The name alone does nothing.
 
 | | English | Français | Español |
 |---|---|---|---|
@@ -54,7 +55,7 @@ General form: **`[ok|hey] <assistant name> <command>`** — for example *"ok Ré
 Notes:
 - **The verb decides what you mean.** *Switch to* only looks at **scenes**; *show/hide* only looks at the **sources of the scene currently shown**; *mute/volume* only look at **sounds**. A scene and an overlay can share a name without any confusion.
 - Names are matched loosely (case, accents and punctuation ignored, small typos tolerated), and a single word of a name is enough (*"chatting"* for *"Just Chatting"*).
-- If Régis is not sure, **it does nothing** and writes it in the history.
+- If Régis is not sure, **it does nothing** and writes it in the history with its **confidence**. The wake word and **each word of the name** must individually reach the *confidence threshold* (0.75 by default); the rest of the phrase must reach it on average.
 - Every command type can be switched off in the settings. **Stream commands are off by default.**
 - While Régis speaks, the microphone is muted so it never triggers on its own voice.
 
@@ -62,7 +63,7 @@ Notes:
 
 Open it from the tray icon. Header: state, last phrase heard, **Pause**, **Refresh**, **Settings**, and a **☀/☾ button to switch between light and dark themes**.
 
-- **Scenes** — every scene like in OBS, with its sources underneath (click a scene to expand). Give any name a **nickname**: click **+ Nickname**, type a word, press Enter. Names the voice model cannot hear are flagged with ⚠ — a nickname fixes it. **Drag the ⠿ handle to reorder** scenes or sources (the order is kept by the app; OBS itself is not changed).
+- **Scenes** — every scene like in OBS, with its sources underneath (click a scene to expand). Give any name a **nickname**: click **+ Nickname**, type a word, press Enter. Names the voice model cannot hear are flagged with ⚠ — a nickname fixes it. **Drag the ⠿ handle to reorder** scenes or sources (the order is kept by the app; OBS itself is not changed). Each source has a **padlock** 🔒 (left of "+ Nickname"): a locked source cannot be hidden — Régis refuses "hide" commands on it, and if anything else hides it (an OBS click, a hotkey, a plugin) Régis shows it again instantly and logs it. Locking a hidden source shows it. Locks are per scene + source and only watched while Régis is listening.
 - **Sounds** — your audio sources with a one-click **On / Muted** button and nicknames.
 - **Régis's replies** — for each action choose the phrase Régis says (`{scene}` / `{source}` are replaced by the name) and/or **your own sound file** (wav/mp3, played instead of the voice). ▶ lets you preview. Or pick *just a beep* or *silence*.
 - **History** — everything heard and what was done with it.
@@ -90,7 +91,7 @@ The voice model itself reserves ~390 MB of *committed* memory; Windows only keep
 
 ## Troubleshooting
 
-- **Régis does not react / reacts rarely** — open the settings and speak: the **microphone level meter** should reach the green zone. If it says *too quiet*, raise the **microphone boost** (this changes only what Régis hears, not your OBS audio). Also check the **History** tab: *"Not sure enough"* → lower the *confidence threshold*. Still nothing → untick **Save CPU**.
+- **Régis does not react / reacts rarely** — open the settings and speak: the **microphone level meter** should reach the green zone. If it says *too quiet*, raise the **microphone boost** (this changes only what Régis hears, not your OBS audio). Also check the **History** tab: *"Not sure enough"* → check the **Confidence** column and lower the *confidence threshold* if needed (0.75 by default). Still nothing → untick **Save CPU**.
 - **⚠ "Régis can't hear this name"** — the voice model does not know that word (e.g. `Texte (GDI+) 2`). Add a nickname with a common word.
 - **Cannot connect to OBS** — OBS must be open with the WebSocket server enabled; check port and password.
 - **The assistant name shows a warning** — it is unknown to the voice model or too close to a command word. Try another spelling or name.

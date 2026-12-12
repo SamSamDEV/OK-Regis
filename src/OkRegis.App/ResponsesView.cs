@@ -157,6 +157,7 @@ public class ResponsesView : Panel
         ("recordStart", Loc.T("Quand je lance l'enregistrement")), ("recordStop", Loc.T("Quand j'arrête l'enregistrement")),
         ("recordPause", Loc.T("Quand je mets l'enregistrement en pause")),
         ("streamStart", Loc.T("Quand je lance le stream")), ("streamStop", Loc.T("Quand j'arrête le stream")),
+        ("locked", Loc.T("Quand une source est verrouillée")),
         ("failed", Loc.T("Quand ça n'a pas marché")),
     };
     private static readonly string[] ModeLabels = { Loc.T("Voix de Régis (ou mes sons)"), Loc.T("Juste un bip"), Loc.T("Silence") };

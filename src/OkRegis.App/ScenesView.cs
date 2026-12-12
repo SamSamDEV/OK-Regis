@@ -51,6 +51,15 @@ public class ScenesView : Panel
             catch (Exception) { /* OBS fermé : on ne change rien */ }
             UpdateMuteButtons();
         };
+        _canvas.LockClicked += async row =>
+        {
+            var wantLocked = !row.Locked;
+            await _o.SetSourceLockAsync(row.SceneKey, row.Name, wantLocked);   // verrouiller affiche aussi la source
+            row.Locked = _settings.IsLocked(row.SceneKey, row.Name);
+            _save();
+            _signature = Signature();
+            _canvas.Redraw();
+        };
         _canvas.ExpandChanged += (scene, expanded) => { if (expanded) _expanded.Add(scene); else _expanded.Remove(scene); };
         _canvas.SceneOrderChanged += order => { _settings.SceneOrder = order.ToList(); _save(); _signature = Signature(); };
         _canvas.RowOrderChanged += (key, order) => { _settings.SourceOrder[key] = order.ToList(); _save(); _signature = Signature(); };
@@ -78,6 +87,7 @@ public class ScenesView : Panel
             + string.Join("|", snap.SourcesByScene?.Select(p => p.Key + ":" + string.Join(",", p.Value)) ?? Array.Empty<string>()) + "#"
             + string.Join("|", _settings.Nicknames.Select(n => n.Key + "=" + n.Value)) + "#"
             + string.Join("|", _o.Grammar?.Unspeakable ?? Array.Empty<string>()) + "#"
+            + string.Join("|", _settings.AllLocks().Select(l => l.Scene + "/" + l.Source)) + "#"
             + string.Join("|", _settings.SceneOrder) + "#" + string.Join("|", _settings.SourceOrder.Select(p => p.Key + ":" + string.Join(",", p.Value)));
     }
 
@@ -182,6 +192,7 @@ public class ScenesView : Panel
             var row = new RowData
             {
                 Kind = kind, Name = name, Separator = true,
+                Lockable = kind == RowKind.Source, SceneKey = orderKey, Locked = kind == RowKind.Source && _settings.IsLocked(orderKey, name),
                 Nicknames = NicknamesOf(name).ToList(),
                 Note = unspeakable ? Loc.T("⚠ Régis ne peut pas entendre ce nom → surnom")
                      : duplicate ? Loc.T("⚠ Nom en double : Régis utilisera le premier") : null,

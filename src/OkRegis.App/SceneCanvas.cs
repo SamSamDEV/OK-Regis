@@ -47,6 +47,7 @@ public class SceneCanvas : SmoothCanvas
     public event Action<RowData, string>? ChipRemoved;
     public event Action<RowData, Rectangle>? AddClicked;     // la ligne et son rectangle dans la surface
     public event Action<RowData>? MuteClicked;
+    public event Action<RowData>? LockClicked;      // le cadenas d'une source
     public event Action<string, bool>? ExpandChanged;
     public event Action<IReadOnlyList<string>>? SceneOrderChanged;
     public event Action<string, IReadOnlyList<string>>? RowOrderChanged;
@@ -277,6 +278,7 @@ public class SceneCanvas : SmoothCanvas
         {
             case HitKind.Plus: AddClicked?.Invoke(data, bounds); break;
             case HitKind.Mute: MuteClicked?.Invoke(data); break;
+            case HitKind.Lock: LockClicked?.Invoke(data); break;
             case HitKind.Title when !group.Audio: ToggleGroup(group); break;
             case HitKind.ChipCross:
                 var nick = RowRenderer.NicknameAt(data, hit.Chip, bounds.Width, bounds.Height);

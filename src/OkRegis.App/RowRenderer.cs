@@ -3,7 +3,7 @@ using OkRegis.Core.Localization;
 namespace OkRegis.App;
 
 public enum RowKind { Scene, Source, Audio }
-public enum HitKind { None, Handle, Title, Mute, Plus, ChipCross }
+public enum HitKind { None, Handle, Title, Mute, Plus, ChipCross, Lock }
 
 /// <summary>Ce qui est survolé dans une ligne : quelle zone, et quelle pastille (pour la croix).</summary>
 public readonly record struct Hover(HitKind Kind, int Chip)
@@ -24,6 +24,11 @@ public sealed class RowData
     public bool Muted { get; set; }
     public bool Expanded { get; set; }
     public bool Separator { get; init; }
+    /// <summary>Vrai pour une source d'une scène : elle peut être verrouillée (cadenas).</summary>
+    public bool Lockable { get; init; }
+    /// <summary>La scène à laquelle appartient cette ligne (le verrou est par scène + source).</summary>
+    public string SceneKey { get; init; } = "";
+    public bool Locked { get; set; }
 
     // mise en page mémorisée (recalculée seulement si la largeur change)
     internal RowLayout? Cached;
@@ -44,7 +49,7 @@ public sealed class RowData
 /// <summary>Les zones d'une ligne (en coordonnées relatives à la ligne).</summary>
 internal sealed class RowLayout
 {
-    public Rectangle Handle, Title, Mute, Plus, ChipsArea;
+    public Rectangle Handle, Title, Mute, Plus, Lock, ChipsArea;
     public List<(Rectangle Rect, string Nick)> Chips { get; } = new();
 }
 
@@ -54,7 +59,7 @@ internal sealed class RowLayout
 /// </summary>
 public static class RowRenderer
 {
-    private const int ChipHeight = 26, CrossWidth = 22, PlusWidth = 108, PillHeight = 30;
+    private const int ChipHeight = 26, CrossWidth = 22, PlusWidth = 108, PillHeight = 30, LockSize = 30;
     private static readonly Size Huge = new(int.MaxValue, 100);
 
     // ---- mise en page ----
@@ -82,7 +87,10 @@ public static class RowRenderer
             if (d.Kind == RowKind.Audio) { l.Mute = new Rectangle(chipsX, midY - PillHeight / 2, 104, PillHeight); chipsX = l.Mute.Right + 10; }
         }
         l.Plus = new Rectangle(width - 14 - PlusWidth, midY - PillHeight / 2, PlusWidth, PillHeight);
-        l.ChipsArea = new Rectangle(chipsX, 0, Math.Max(0, l.Plus.X - 10 - chipsX), height);
+        // Le cadenas (sources seulement) se place juste à gauche du bouton « + Surnom » ; les pastilles s'arrêtent avant lui.
+        var rightEdge = l.Plus.X;
+        if (d.Lockable) { l.Lock = new Rectangle(l.Plus.X - 8 - LockSize, midY - LockSize / 2, LockSize, LockSize); rightEdge = l.Lock.X; }
+        l.ChipsArea = new Rectangle(chipsX, 0, Math.Max(0, rightEdge - 10 - chipsX), height);
 
         var cx = l.ChipsArea.X;
         foreach (var nick in d.Nicknames)
@@ -144,6 +152,16 @@ public static class RowRenderer
         if (d.Nicknames.Count == 0 && !string.IsNullOrEmpty(d.Note))
             TextRenderer.DrawText(g, d.Note, Theme.SmallFont, R(l.ChipsArea), d.Note.StartsWith("⚠") ? Theme.Danger : Theme.Muted, flags);
 
+        if (d.Lockable)
+        {
+            // verrouillée : cadenas fermé sur fond d'accent ; sinon cadenas ouvert discret
+            var lockBack = d.Locked ? (hover.Kind == HitKind.Lock ? ControlPaint.Light(Theme.Accent, 0.15f) : Theme.Accent)
+                                    : (hover.Kind == HitKind.Lock ? Theme.Border : Theme.SurfaceAlt);
+            var lr = R(l.Lock);
+            using (var path = Theme.RoundedRect(lr, 8)) using (var fill = new SolidBrush(lockBack)) g.FillPath(fill, path);
+            TextRenderer.DrawText(g, d.Locked ? "🔒" : "🔓", Theme.BaseFont, lr, d.Locked ? Theme.AccentText : Theme.Muted, center);
+        }
+
         DrawPill(g, R(l.Plus), Loc.T("+  Surnom"), hover.Kind == HitKind.Plus ? ControlPaint.Light(Theme.Accent, 0.15f) : Theme.Accent, Theme.AccentText, false);
     }
 
@@ -161,6 +179,7 @@ public static class RowRenderer
     {
         var l = d.GetLayout(width, height);
         if (l.Plus.Contains(local)) return new Hover(HitKind.Plus, -1);
+        if (d.Lockable && l.Lock.Contains(local)) return new Hover(HitKind.Lock, -1);
         if (d.Kind == RowKind.Audio && l.Mute.Contains(local)) return new Hover(HitKind.Mute, -1);
         for (var i = 0; i < l.Chips.Count; i++)
             if (l.Chips[i].Rect.Contains(local) && local.X >= l.Chips[i].Rect.Right - CrossWidth) return new Hover(HitKind.ChipCross, i);
