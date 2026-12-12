@@ -51,7 +51,7 @@ public class MainForm : Form
         Text = "OK Régis"; ClientSize = new Size(840, 620); MinimumSize = new Size(720, 520); StartPosition = FormStartPosition.CenterScreen;
         Icon = (Icon)TrayIcons.For(RegisState.Listening).Clone(); // une copie : détruire la fenêtre ne doit pas détruire l'icône partagée
 
-        _history.Columns.Add(Loc.T("Heure"), 80); _history.Columns.Add(Loc.T("Entendu"), 300); _history.Columns.Add(Loc.T("Résultat"), 380);
+        _history.Columns.Add(Loc.T("Heure"), 80); _history.Columns.Add(Loc.T("Entendu"), 280); _history.Columns.Add(Loc.T("Confiance"), 90); _history.Columns.Add(Loc.T("Résultat"), 340);
         _themeButton.Click += (_, _) => _toggleTheme();
         _refreshButton.Click += (_, _) => { _scenes.ForceRebuild(); _sounds.ForceRebuild(); _o.Refresh(); RefreshView(); };
 
@@ -157,7 +157,7 @@ public class MainForm : Form
         _history.BeginUpdate(); _history.Items.Clear();
         foreach (var h in _o.History.AsEnumerable().Reverse().Take(100))
         {
-            var item = new ListViewItem(new[] { h.At.ToString("HH:mm:ss"), h.Heard, h.Result });
+            var item = new ListViewItem(new[] { h.At.ToString("HH:mm:ss"), h.Heard, h.Confidence is { } c ? $"{c * 100:0} %" : "", h.Result });
             item.ForeColor = h.Success ? Theme.Text : Theme.Muted;
             _history.Items.Add(item);
         }

@@ -18,6 +18,14 @@ public class FakeObsClient : IObsClient
     public event Action? Connected;
     public event Action? Disconnected;
     public event Action? SnapshotChanged;
+    public event Action<string>? CurrentSceneChanged;
+    public event Action<string, string, bool>? SourceVisibilityChanged;
+    public bool WatchVisibility { get; set; }
+
+    public void RaiseSceneChanged(string scene) => CurrentSceneChanged?.Invoke(scene);
+    public void RaiseVisibility(string container, string source, bool visible) { if (WatchVisibility) SourceVisibilityChanged?.Invoke(container, source, visible); }
+    /// <summary>Si renseigné, SetCurrentSceneAsync lève cet événement avant de rendre la main (OBS répond vite).</summary>
+    public bool RaiseSceneEventDuringSwitch { get; set; }
 
     public void RaiseSnapshotChanged() => SnapshotChanged?.Invoke();
     public void RaiseDisconnected() { IsConnected = false; Disconnected?.Invoke(); }
@@ -32,7 +40,7 @@ public class FakeObsClient : IObsClient
     }
     public Task DisconnectAsync() { IsConnected = false; return Task.CompletedTask; }
     public Task<ObsSnapshot> GetSnapshotAsync() => Task.FromResult(Snapshot);
-    public Task SetCurrentSceneAsync(string s) => Record($"scene {s}");
+    public Task SetCurrentSceneAsync(string s) { var t = Record($"scene {s}"); if (RaiseSceneEventDuringSwitch) RaiseSceneChanged(s); return t; }
     public Task SetSourceVisibleAsync(string scene, string source, bool v) => Record($"visible {scene}/{source}={v}");
     public Task SetMutedAsync(string a, bool m) => Record($"mute {a}={m}");
     public Task<bool> ToggleMuteAsync(string a) { Calls.Add($"togglemute {a}"); return Task.FromResult(true); }

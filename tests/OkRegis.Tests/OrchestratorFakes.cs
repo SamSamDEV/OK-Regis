@@ -17,6 +17,9 @@ public class FakeMic : IMicListener
     public void Stop() => Running = false;
     public void SetGrammar(string g) => Grammars.Add(g);
     public void Say(string text, double conf = 0.9) => PhraseHeard?.Invoke(new Heard(text, conf));
+    /// <summary>Une phrase avec la confiance de chaque mot (comme Vosk).</summary>
+    public void SayWords(params (string Word, double Conf)[] words) => PhraseHeard?.Invoke(new Heard(
+        string.Join(' ', words.Select(w => w.Word)), words.Average(w => w.Conf), words.Select(w => new HeardWord(w.Word, w.Conf)).ToList()));
     public void Dispose() { }
 }
 

@@ -166,18 +166,22 @@ public class VoskMicListener : IMicListener
         if (!doc.RootElement.TryGetProperty("result", out var result)) return null;
         var words = new List<string>();
         var confs = new List<double>();
+        var detail = new List<HeardWord>();
         var hasUnknown = false;
         foreach (var w in result.EnumerateArray())
         {
             var word = w.GetProperty("word").GetString() ?? "";
             if (word.Length == 0) continue;
             if (word == "[unk]") { hasUnknown = true; continue; }
+            var conf = w.GetProperty("conf").GetDouble();
             words.Add(word);
-            confs.Add(w.GetProperty("conf").GetDouble());
+            confs.Add(conf);
+            detail.Add(new HeardWord(word, conf));
         }
         if (words.Count == 0) return null;
         // Un mot inconnu au milieu ("régis NE coupe PAS spotify") peut changer le sens : confiance 0 = ignoré, mais noté dans l'historique.
-        return new Heard(string.Join(' ', words), hasUnknown ? 0.0 : confs.Average());
+        // Avec un mot inconnu : confiance 0 et pas de détail (la phrase sera refusée). Sinon on garde la confiance de chaque mot.
+        return hasUnknown ? new Heard(string.Join(' ', words), 0.0) : new Heard(string.Join(' ', words), confs.Average(), detail);
     }
 
     public static int FindDevice(string? name)

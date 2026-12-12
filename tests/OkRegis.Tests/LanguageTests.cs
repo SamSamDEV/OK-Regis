@@ -126,7 +126,7 @@ public class LanguageTests
     [Fact]
     public void Toute_langue_a_des_reponses_pour_toutes_les_actions()
     {
-        var keys = new[] { "scene", "show", "hide", "mute", "unmute", "volumeUp", "volumeDown", "recordStart", "recordStop", "recordPause", "streamStart", "streamStop", "failed" };
+        var keys = new[] { "scene", "show", "hide", "mute", "unmute", "volumeUp", "volumeDown", "recordStart", "recordStop", "recordPause", "streamStart", "streamStop", "failed", "locked" };
         foreach (var language in Enum.GetValues<Language>())
             foreach (var key in keys)
                 Assert.True(LanguagePack.For(language).DefaultResponses.ContainsKey(key), $"{language}/{key}");

@@ -93,6 +93,7 @@ public sealed class LanguagePack
             ["recordStart"] = new[] { "Enregistrement lancé" }, ["recordStop"] = new[] { "Enregistrement arrêté" }, ["recordPause"] = new[] { "Enregistrement en pause" },
             ["streamStart"] = new[] { "Le stream démarre" }, ["streamStop"] = new[] { "Le stream s'arrête" },
             ["failed"] = new[] { "Je n'ai pas pu le faire" },
+            ["locked"] = new[] { "{source} est verrouillée, je ne la masque pas" },
         },
     };
 
@@ -153,6 +154,7 @@ public sealed class LanguagePack
             ["recordStart"] = new[] { "Recording started" }, ["recordStop"] = new[] { "Recording stopped" }, ["recordPause"] = new[] { "Recording paused" },
             ["streamStart"] = new[] { "The stream is starting" }, ["streamStop"] = new[] { "The stream is stopping" },
             ["failed"] = new[] { "I couldn't do that" },
+            ["locked"] = new[] { "{source} is locked, I won't hide it" },
         },
     };
 
@@ -204,6 +206,7 @@ public sealed class LanguagePack
             ["recordStart"] = new[] { "Grabación iniciada" }, ["recordStop"] = new[] { "Grabación detenida" }, ["recordPause"] = new[] { "Grabación en pausa" },
             ["streamStart"] = new[] { "Empieza el stream" }, ["streamStop"] = new[] { "Se detiene el stream" },
             ["failed"] = new[] { "No he podido hacerlo" },
+            ["locked"] = new[] { "{fuente} está bloqueada, no la oculto" },
         },
     };
 

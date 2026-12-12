@@ -26,6 +26,10 @@ public class Orchestrator
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _stateLock = new();
     private volatile bool _obsRunning;
+    private readonly object _sceneLock = new();
+    private string? _expectedScene;          // la scène que Régis vient de demander : OBS va la confirmer
+    private DateTime _expectedAt;
+    private readonly ReshowGuard _reshowGuard = new();   // anti-boucle du verrou
 
     public RegisState State { get; private set; } = RegisState.Idle;
     public ObsSnapshot? Snapshot { get; private set; }
@@ -33,6 +37,8 @@ public class Orchestrator
     public string LastHeard { get; private set; } = "";
     /// <summary>Attente entre deux essais de connexion à OBS.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>Combien de temps on attend qu'OBS confirme un changement de scène demandé par Régis.</summary>
+    public TimeSpan ExpectedSceneWindow { get; set; } = TimeSpan.FromSeconds(5);
     public event Action? Changed;
 
     public IReadOnlyList<HistoryEntry> History { get { lock (_history) return _history.ToList(); } }
@@ -51,6 +57,8 @@ public class Orchestrator
         _watcher.ObsStopped += () => { _obsRunning = false; _ = RunSafe(OnObsStoppedAsync); };
         _obs.Disconnected += () => _ = RunSafe(OnObsDisconnectedAsync);
         _obs.SnapshotChanged += () => _ = RunSafe(RefreshSnapshotAsync);
+        _obs.CurrentSceneChanged += OnSceneChanged;
+        _obs.SourceVisibilityChanged += OnSourceVisibility;
         _mic.PhraseHeard += heard => _ = RunSafe(() => OnPhraseHeardAsync(heard));
         _voice.SpeakingStarted += () => _mic.Muted = true;
         _voice.SpeakingEnded += () => _mic.Muted = false;
@@ -64,6 +72,7 @@ public class Orchestrator
         {
             State = RegisState.Paused; // d'abord l'état : une connexion en cours ne rouvrira pas le micro
             _mic.Stop();
+            RefreshWatch();
         }
         Changed?.Invoke();
     }
@@ -80,6 +89,7 @@ public class Orchestrator
         }
         if (micFailed) AddHistory("", MicFailedText, false);
         Changed?.Invoke();
+        if (connected && !micFailed) await EnforceLocksAsync();   // pendant la pause, une source verrouillée a pu être masquée
         if (!connected && State == RegisState.Connecting) await ConnectLoopAsync();
     });
 
@@ -169,6 +179,7 @@ public class Orchestrator
                 }
                 if (micFailed) AddHistory("", MicFailedText, false);
                 Changed?.Invoke();
+                if (!micFailed) await EnforceLocksAsync();
                 return;
             }
             catch (Exception)
@@ -179,12 +190,13 @@ public class Orchestrator
         if (_obsRunning == false) SetStateUnlessPaused(RegisState.Idle);
     }
 
-    // Ouvre le micro et passe en Loc.T("À l'écoute") (à appeler avec _stateLock pris).
+    // Ouvre le micro et passe en « À l'écoute » (à appeler avec _stateLock pris).
     // Renvoie false si le micro (ou le modèle vocal) n'a pas pu s'ouvrir : on reste en veille, sans faire semblant d'écouter.
     private bool StartListeningLocked()
     {
         _mic.Start(_settings.MicDeviceName);
         State = _mic.IsRunning ? RegisState.Listening : RegisState.Idle;
+        RefreshWatch();
         return _mic.IsRunning;
     }
 
@@ -197,6 +209,7 @@ public class Orchestrator
         {
             if (State == RegisState.Paused) return false;
             State = state;
+            RefreshWatch();
         }
         Changed?.Invoke();
         return true;
@@ -214,29 +227,129 @@ public class Orchestrator
     {
         if (string.IsNullOrWhiteSpace(heard.Text)) return;
         LastHeard = heard.Text;
+        if (Snapshot is null) { AddHistory(heard.Text, Loc.T("Pas assez sûr, ignoré"), false, heard.Confidence); return; }
 
-        if (heard.Confidence < _settings.MinConfidence || Snapshot is null)
+        var parsed = new CommandParser(_settings).Parse(heard.Text, Snapshot);
+
+        // Sans « ok/hey » + nom : ce n'est pas pour Régis (voix d'un jeu, d'un ami…).
+        if (parsed.Status == ParseStatus.NoWakeWord)
         {
-            AddHistory(heard.Text, Loc.T("Pas assez sûr, ignoré"), false);
+            AddHistory(heard.Text, Loc.T("Pas pour moi"), false, heard.Confidence);
             return;
         }
-        var parsed = new CommandParser(_settings).Parse(heard.Text, Snapshot);
+
+        // Le mot d'appel et chaque mot du nom doivent dépasser le seuil (minimum, pas la moyenne) ; le reste, en moyenne.
+        var verdict = ConfidenceCheck.Evaluate(heard, parsed.WakeSpan, _settings.MinConfidence);
+        if (!verdict.Accepted)
+        {
+            AddHistory(heard.Text, Loc.T("Pas assez sûr, ignoré"), false, verdict.Score);
+            return;
+        }
         if (parsed.Status != ParseStatus.Ok)
         {
             AddHistory(heard.Text, parsed.Status switch
             {
-                ParseStatus.NoWakeWord => Loc.T("Pas pour moi"),
                 ParseStatus.UnknownVerb => Loc.T("Commande inconnue"),
                 ParseStatus.UnknownTarget => Loc.T("Scène ou source inconnue"),
                 _ => Loc.T("Commande désactivée"),
-            }, false);
+            }, false, verdict.Score);
             return;
         }
 
+        // Régis va changer de scène : on le note AVANT, pour reconnaître la confirmation d'OBS (qui peut arriver tout de suite).
+        var switching = parsed.Command!.Kind == CommandKind.SwitchScene;
+        if (switching) ExpectScene(parsed.Command.Target);
         var result = await new CommandExecutor(_obs, _settings).ExecuteAsync(parsed.Command!, Snapshot);
-        AddHistory(heard.Text, result.Success ? $"{parsed.Command!.Kind} {result.Name}".Trim() : Loc.T("Échec dans OBS"), result.Success);
+        if (switching && !result.Success) ExpectScene(null);
+        AddHistory(heard.Text, result.Success ? $"{parsed.Command!.Kind} {result.Name}".Trim()
+            : result.ActionKey == "locked" ? Loc.T("Source verrouillée : masquage refusé") : Loc.T("Échec dans OBS"), result.Success, verdict.Score);
         var sentence = new ResponsePicker(_settings).Pick(result.ActionKey, result.Name);
         await _voice.RespondAsync(result.ActionKey, sentence);
+    }
+
+    // ---- verrou des sources ----
+
+    /// <summary>
+    /// Pose ou retire le verrou d'une source. Verrouiller une source l'AFFICHE aussitôt (même si elle était masquée).
+    /// L'appelant enregistre ensuite les réglages.
+    /// </summary>
+    public async Task SetSourceLockAsync(string scene, string source, bool locked)
+    {
+        _settings.SetLocked(scene, source, locked);
+        RefreshWatch();
+        if (locked && _obs.IsConnected)
+        {
+            try { await _obs.SetSourceVisibleAsync(scene, source, true); }
+            catch (Exception) { /* source introuvable ou OBS fermé : le verrou reste posé */ }
+        }
+        Changed?.Invoke();
+    }
+
+    // On n'écoute les changements de visibilité d'OBS que si c'est utile : au moins un verrou ET Régis écoute.
+    private void RefreshWatch() => _obs.WatchVisibility = State == RegisState.Listening && _settings.HasLocks;
+
+    // Régis écoute : toute source verrouillée doit être visible (au démarrage de l'écoute, ou à la reprise après une pause).
+    private async Task EnforceLocksAsync()
+    {
+        if (State != RegisState.Listening || !_obs.IsConnected) return;
+        foreach (var (scene, source) in _settings.AllLocks())
+        {
+            try { await _obs.SetSourceVisibleAsync(scene, source, true); }
+            catch (Exception) { /* la source n'existe plus dans cette scène */ }
+        }
+    }
+
+    // Une source vient d'être affichée ou masquée dans OBS (clic, raccourci, plugin…). Pas de passage par la file d'attente :
+    // la réponse doit être immédiate, même si Régis est en train de parler.
+    private void OnSourceVisibility(string container, string source, bool visible)
+    {
+        if (visible || State != RegisState.Listening) return;
+
+        // Quel verrou concerne cette source ? Celui de la scène elle-même, ou d'une scène qui contient ce groupe.
+        var byScene = Snapshot?.SourcesByScene;
+        var locked = _settings.AllLocks().Any(l => l.Source == source &&
+            (l.Scene == container || (byScene != null && byScene.TryGetValue(l.Scene, out var inScene) && inScene.Contains(container))));
+        if (!locked) return;
+
+        switch (_reshowGuard.Check(container + "/" + source, DateTime.UtcNow))
+        {
+            case ReshowDecision.Ignore: return;
+            case ReshowDecision.Suspend:
+                AddHistory("", Loc.T("Source verrouillée masquée en boucle : {0} (surveillance suspendue 30 s)", source), false);
+                return;
+        }
+        _ = ReshowAsync(container, source);
+    }
+
+    private async Task ReshowAsync(string container, string source)
+    {
+        try
+        {
+            await _obs.SetSourceVisibleAsync(container, source, true);
+            AddHistory("", Loc.T("Source verrouillée réaffichée : {0}", source), true);
+        }
+        catch (Exception) { /* OBS fermé ou source supprimée entre-temps */ }
+    }
+
+    // ---- changement de scène hors de Régis ----
+
+    private void ExpectScene(string? scene)
+    {
+        lock (_sceneLock) { _expectedScene = scene; _expectedAt = DateTime.UtcNow; }
+    }
+
+    // OBS a changé de scène. Si ce n'est pas Régis qui l'a demandé, on l'écrit dans l'historique (seulement pendant l'écoute).
+    private void OnSceneChanged(string scene)
+    {
+        if (State != RegisState.Listening) return;
+        lock (_sceneLock)
+        {
+            var expected = _expectedScene;
+            var fresh = DateTime.UtcNow - _expectedAt <= ExpectedSceneWindow;
+            if (expected != null && fresh && expected == scene) { _expectedScene = null; return; } // la confirmation attendue
+            if (expected != null && !fresh) _expectedScene = null;                                   // attente périmée
+        }
+        AddHistory("", Loc.T("Scène changée en dehors de Régis : {0}", scene), true);
     }
 
     // ---- outils ----
@@ -250,13 +363,13 @@ public class Orchestrator
         finally { _gate.Release(); }
     }
 
-    private void SetState(RegisState state) { State = state; Changed?.Invoke(); }
+    private void SetState(RegisState state) { State = state; RefreshWatch(); Changed?.Invoke(); }
 
-    private void AddHistory(string heard, string result, bool success)
+    private void AddHistory(string heard, string result, bool success, double? confidence = null)
     {
         lock (_history)
         {
-            _history.Add(new HistoryEntry(DateTime.Now, heard, result, success));
+            _history.Add(new HistoryEntry(DateTime.Now, heard, result, success, confidence));
             if (_history.Count > MaxHistory) _history.RemoveRange(0, _history.Count - MaxHistory);
         }
         Changed?.Invoke();

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OkRegis.Core.Settings;
 
 /// <summary>Les types de commandes que Régis sait faire. Chacun peut être activé/désactivé.</summary>
@@ -61,6 +63,42 @@ public class AppSettings
 
     /// <summary>clé d'action → chemin d'un fichier WAV/MP3 perso.</summary>
     public Dictionary<string, string> CustomResponseFiles { get; set; } = new();
+
+    /// <summary>Sources verrouillées : nom de la scène → noms des sources. Une source verrouillée ne peut plus être masquée.</summary>
+    public Dictionary<string, List<string>> LockedSources { get; set; } = new();
+
+    private readonly object _locksGate = new();   // lu par le fil d'OBS, modifié par l'interface
+
+    public bool IsLocked(string scene, string source)
+    {
+        lock (_locksGate) return LockedSources.TryGetValue(scene, out var list) && list.Contains(source);
+    }
+
+    [JsonIgnore]
+    public bool HasLocks { get { lock (_locksGate) return LockedSources.Count > 0; } }
+
+    public void SetLocked(string scene, string source, bool locked)
+    {
+        lock (_locksGate)
+        {
+            if (locked)
+            {
+                if (!LockedSources.TryGetValue(scene, out var list)) LockedSources[scene] = list = new List<string>();
+                if (!list.Contains(source)) list.Add(source);
+            }
+            else if (LockedSources.TryGetValue(scene, out var list))
+            {
+                list.Remove(source);
+                if (list.Count == 0) LockedSources.Remove(scene);   // pas d'entrée vide dans le fichier
+            }
+        }
+    }
+
+    /// <summary>Une copie de tous les verrous (scène, source), sans risque si les réglages changent pendant qu'on les parcourt.</summary>
+    public IReadOnlyList<(string Scene, string Source)> AllLocks()
+    {
+        lock (_locksGate) return LockedSources.SelectMany(p => p.Value.Select(s => (p.Key, s))).ToList();
+    }
 
     /// <summary>Une commande absente de la liste est activée, sauf le stream.</summary>
     public bool IsEnabled(CommandKind kind) =>

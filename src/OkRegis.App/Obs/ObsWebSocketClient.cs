@@ -19,11 +19,17 @@ public class ObsWebSocketClient : IObsClient, IDisposable
     public event Action? Connected;
     public event Action? Disconnected;
     public event Action? SnapshotChanged;
+    public event Action<string>? CurrentSceneChanged;
+    public event Action<string, string, bool>? SourceVisibilityChanged;
+
+    /// <summary>Vrai seulement si un verrou existe et que Régis écoute : sinon on n'interroge jamais OBS pour une visibilité.</summary>
+    public bool WatchVisibility { get => _watchVisibility; set => _watchVisibility = value; }
+    private volatile bool _watchVisibility;
 
     public ObsWebSocketClient()
     {
         // Tout ce qui change dans OBS → on prévient (une seule fois par rafale, voir NotifyChanged).
-        _obs.CurrentProgramSceneChanged += (_, _) => NotifyChanged();
+        _obs.CurrentProgramSceneChanged += (_, e) => { CurrentSceneChanged?.Invoke(e.SceneName); NotifyChanged(); }; // immédiat, puis l'affichage se met à jour
         _obs.SceneListChanged += (_, _) => NotifyChanged();
         _obs.SceneCreated += (_, _) => NotifyChanged();
         _obs.SceneRemoved += (_, _) => NotifyChanged();
@@ -31,7 +37,11 @@ public class ObsWebSocketClient : IObsClient, IDisposable
         _obs.SceneItemCreated += (_, _) => NotifyChanged();
         _obs.SceneItemRemoved += (_, _) => NotifyChanged();
         _obs.SceneItemListReindexed += (_, _) => NotifyChanged();
-        _obs.SceneItemEnableStateChanged += (_, _) => NotifyChanged();
+        _obs.SceneItemEnableStateChanged += (_, e) =>
+        {
+            NotifyChanged();
+            if (_watchVisibility) ReportVisibility(e.SceneName, e.SceneItemId, e.SceneItemEnabled);
+        };
         _obs.InputCreated += (_, _) => NotifyChanged();
         _obs.InputRemoved += (_, _) => NotifyChanged();
         _obs.InputNameChanged += (_, _) => NotifyChanged();
@@ -107,6 +117,18 @@ public class ObsWebSocketClient : IObsClient, IDisposable
         return new ObsSnapshot(scenes, current, sources, audio, byScene, muted);
     });
 
+    // Une source a été affichée/masquée : on retrouve son nom (OBS ne donne que le numéro de l'élément) et on prévient.
+    // Se fait hors du fil de réception d'OBS ; une panne ici ne doit jamais remonter.
+    private void ReportVisibility(string container, int itemId, bool visible) => Task.Run(() =>
+    {
+        try
+        {
+            var name = Items(container, Groups().Contains(container)).FirstOrDefault(i => i.Id == itemId).Name;
+            if (name != null) SourceVisibilityChanged?.Invoke(container, name, visible);
+        }
+        catch (Exception) { /* OBS fermé ou élément supprimé entre-temps */ }
+    });
+
     // Les éléments d'une scène ou d'un groupe : (nom de la source, numéro de l'élément).
     private List<(string Name, int Id)> Items(string container, bool isGroup) => isGroup
         ? _obs.GetGroupSceneItemList(container).Select(o => ((string)o["sourceName"]!, (int)o["sceneItemId"]!)).ToList()
@@ -137,7 +159,8 @@ public class ObsWebSocketClient : IObsClient, IDisposable
 
     public Task SetSourceVisibleAsync(string scene, string source, bool visible) => Task.Run(() =>
     {
-        if (!TrySetEnabled(scene, false, source, visible, Groups(), new HashSet<string>()))
+        var groups = Groups();
+        if (!TrySetEnabled(scene, groups.Contains(scene), source, visible, groups, new HashSet<string>())) // « scene » peut être un groupe
             throw new InvalidOperationException(Loc.T("Source introuvable : {0}", source));
     });
 

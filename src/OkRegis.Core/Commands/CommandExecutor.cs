@@ -26,6 +26,8 @@ public class CommandExecutor
                 case CommandKind.SwitchScene: await _obs.SetCurrentSceneAsync(target); break;
                 case CommandKind.ShowSource or CommandKind.HideSource:
                     if (snap.CurrentScene is null) return new ExecResult(false, "failed", c.Target);
+                    // Une source verrouillée ne peut plus disparaître : on refuse de la masquer (et la réponse le dit).
+                    if (c.Kind == CommandKind.HideSource && _settings.IsLocked(snap.CurrentScene, target)) return new ExecResult(false, "locked", c.Target);
                     await _obs.SetSourceVisibleAsync(snap.CurrentScene, target, c.Kind == CommandKind.ShowSource);
                     break;
                 case CommandKind.Mute: await _obs.SetMutedAsync(target, true); break;
