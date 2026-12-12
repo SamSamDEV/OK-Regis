@@ -19,7 +19,8 @@ public static class GrammarBuilder
     public static GrammarResult Build(AppSettings settings, ObsSnapshot obs, Vocabulary vocab)
     {
         var pack = LanguagePack.For(settings.Language);
-        var wakes = new[] { "" }.Concat(pack.WakeWords.Select(w => w + " ")).ToArray(); // "", "ok ", "hey "…
+        // Le mot d'appel est OBLIGATOIRE : aucune phrase de la grammaire ne commence par le nom seul.
+        var wakes = pack.WakeWords.Select(w => w + " ").ToArray(); // "ok ", "hey "…
         var phrases = new List<string>();
         var unspeakable = new List<string>();
 

@@ -1,7 +1,13 @@
 namespace OkRegis.Core.Speech;
 
-/// <summary>Une phrase entendue et la confiance de Vosk (0 à 1).</summary>
-public record Heard(string Text, double Confidence);
+/// <summary>Un mot entendu et sa confiance (0 à 1).</summary>
+public record HeardWord(string Word, double Confidence);
+
+/// <summary>
+/// Une phrase entendue : la confiance globale de Vosk et, quand on l'a, la confiance de chaque mot
+/// (pour vérifier le nom de l'assistant mot par mot).
+/// </summary>
+public record Heard(string Text, double Confidence, IReadOnlyList<HeardWord>? Words = null);
 
 /// <summary>Écoute le micro. La vraie version (NAudio + Vosk) est dans l'appli.</summary>
 public interface IMicListener : IDisposable

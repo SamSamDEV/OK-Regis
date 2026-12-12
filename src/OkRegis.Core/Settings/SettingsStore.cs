@@ -30,6 +30,7 @@ public class SettingsStore
             // Les anciennes versions enregistraient les phrases françaises par défaut : on les oublie pour que la langue choisie s'applique.
             foreach (var language in Enum.GetValues<Language>())
                 if (IsExactlyDefaults(settings.Responses, Languages.LanguagePack.For(language))) { settings.Responses = new(); break; }
+            Migrate(settings);
             return settings;
         }
         catch (JsonException)
@@ -39,6 +40,18 @@ public class SettingsStore
         }
     }
 
+    /// <summary>Le numéro de version actuel du format des réglages.</summary>
+    public const int CurrentVersion = 1;
+
+    // Version 1 : le seuil de confiance par défaut passe de 0,6 à 0,75. On migre UNE seule fois : ensuite un choix
+    // volontaire de 0,6 est respecté (c'est la version enregistrée qui fait la différence, pas la valeur).
+    private static void Migrate(AppSettings settings)
+    {
+        if ((settings.SettingsVersion ?? 0) >= 1) return;
+        if (Math.Abs(settings.MinConfidence - 0.6) < 1e-9) settings.MinConfidence = 0.75;
+        settings.SettingsVersion = 1;
+    }
+
     private static bool IsExactlyDefaults(Dictionary<string, List<string>>? responses, Languages.LanguagePack pack) =>
         responses is { Count: > 0 } && responses.Count == pack.DefaultResponses.Count
         && pack.DefaultResponses.All(d => responses.TryGetValue(d.Key, out var list) && list.SequenceEqual(d.Value));
@@ -46,6 +59,7 @@ public class SettingsStore
     public void Save(AppSettings settings)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        settings.SettingsVersion = CurrentVersion;
         File.WriteAllText(_path, JsonSerializer.Serialize(settings, Options));
     }
 }

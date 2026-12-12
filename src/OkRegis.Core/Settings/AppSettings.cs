@@ -27,7 +27,10 @@ public class AppSettings
     public string? MicDeviceName { get; set; }
     public string? OutputDeviceName { get; set; }
     public double VolumeStepDb { get; set; } = 3.0;
-    public double MinConfidence { get; set; } = 0.6;
+    /// <summary>Confiance minimale (0 à 1) pour exécuter une phrase. 0,75 par défaut (0,6 avant la 1.0.4).</summary>
+    public double MinConfidence { get; set; } = 0.75;
+    /// <summary>Version du format des réglages : sert à migrer une seule fois les anciens fichiers (absent = très ancien).</summary>
+    public int? SettingsVersion { get; set; }
     /// <summary>N'analyser le micro que quand quelqu'un parle (beaucoup moins de processeur).</summary>
     public bool SaveCpuWhenSilent { get; set; } = true;
     /// <summary>Boost du micro en dB, appliqué seulement à la reconnaissance vocale (0 = aucun). Pour les micros faibles.</summary>

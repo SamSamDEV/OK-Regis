@@ -18,16 +18,17 @@ public class GrammarBuilderTests
         new(scenes, null, new[] { "AFK" }, new[] { "Spotify" });
 
     [Fact]
-    public void Phrases_completes_avec_et_sans_ok_hey()
+    public void Phrases_completes_toujours_avec_ok_ou_hey()
     {
         var r = GrammarBuilder.Build(new AppSettings(), Snap("LoL"), Vocab);
-        Assert.Contains("régis mets lol", r.Phrases);
         Assert.Contains("ok régis mets lol", r.Phrases);
         Assert.Contains("hey régis mets lol", r.Phrases);
-        Assert.Contains("régis affiche afk", r.Phrases);
-        Assert.Contains("régis coupe spotify", r.Phrases);
-        Assert.Contains("régis coupe le spotify", r.Phrases);
-        Assert.Contains("régis lance l enregistrement", r.Phrases);
+        Assert.DoesNotContain("régis mets lol", r.Phrases);          // le nom seul ne déclenche plus rien
+        Assert.DoesNotContain("régis lance l enregistrement", r.Phrases);
+        Assert.Contains("ok régis affiche afk", r.Phrases);
+        Assert.Contains("ok régis coupe spotify", r.Phrases);
+        Assert.Contains("ok régis coupe le spotify", r.Phrases);
+        Assert.Contains("ok régis lance l enregistrement", r.Phrases);
         Assert.Contains("[unk]", r.Phrases);
     }
 
@@ -35,24 +36,24 @@ public class GrammarBuilderTests
     public void Chaque_verbe_ne_va_qu_avec_son_type_de_cible()
     {
         var r = GrammarBuilder.Build(new AppSettings(), Snap("LoL"), Vocab);
-        Assert.DoesNotContain("régis mets afk", r.Phrases);     // afk est une source, pas une scène
-        Assert.DoesNotContain("régis affiche lol", r.Phrases);  // lol est une scène
+        Assert.DoesNotContain("ok régis mets afk", r.Phrases);     // afk est une source, pas une scène
+        Assert.DoesNotContain("ok régis affiche lol", r.Phrases);  // lol est une scène
     }
 
     [Fact]
     public void Le_stream_est_exclu_tant_qu_il_est_desactive()
     {
-        Assert.DoesNotContain("régis arrête le stream", GrammarBuilder.Build(new AppSettings(), Snap("LoL"), Vocab).Phrases);
+        Assert.DoesNotContain("ok régis arrête le stream", GrammarBuilder.Build(new AppSettings(), Snap("LoL"), Vocab).Phrases);
         var s = new AppSettings();
         s.EnabledCommands[CommandKind.StreamStop] = true;
-        Assert.Contains("régis arrête le stream", GrammarBuilder.Build(s, Snap("LoL"), Vocab).Phrases);
+        Assert.Contains("ok régis arrête le stream", GrammarBuilder.Build(s, Snap("LoL"), Vocab).Phrases);
     }
 
     [Fact]
     public void CS2_se_dit_c_s_deux_et_texte_gdi_est_inaudible()
     {
         var r = GrammarBuilder.Build(new AppSettings(), Snap("CS2", "Texte (GDI+) 2"), Vocab);
-        Assert.Contains("régis mets c s deux", r.Phrases);
+        Assert.Contains("ok régis mets c s deux", r.Phrases);
         Assert.Contains("Texte (GDI+) 2", r.Unspeakable);
         Assert.DoesNotContain(r.Phrases, p => p.Contains("texte"));
     }
@@ -63,8 +64,8 @@ public class GrammarBuilderTests
         var s = new AppSettings();
         s.Nicknames["jeu"] = "LoL";
         var r = GrammarBuilder.Build(s, Snap("LoL"), Vocab);
-        Assert.Contains("régis mets jeu", r.Phrases);
-        Assert.DoesNotContain("régis affiche jeu", r.Phrases);
+        Assert.Contains("ok régis mets jeu", r.Phrases);
+        Assert.DoesNotContain("ok régis affiche jeu", r.Phrases);
     }
 
     [Fact]
@@ -98,10 +99,10 @@ public class GrammarBuilderTests
         var vocab = new Vocabulary(new[] { "régis", "coupe", "mute", "le", "micro", "mic", "aux", "discord" });
         var snap = new ObsSnapshot(new[] { "LoL" }, "LoL", Array.Empty<string>(), new[] { "Mic/Aux", "Discord" });
         var r = GrammarBuilder.Build(new AppSettings(), snap, vocab);
-        Assert.Contains("régis coupe le micro", r.Phrases);
-        Assert.Contains("régis coupe mic aux", r.Phrases);
-        Assert.Contains("régis mute discord", r.Phrases);
-        Assert.Contains("régis coupe aux", r.Phrases);   // un seul mot du nom suffit
+        Assert.Contains("ok régis coupe le micro", r.Phrases);
+        Assert.Contains("ok régis coupe mic aux", r.Phrases);
+        Assert.Contains("ok régis mute discord", r.Phrases);
+        Assert.Contains("ok régis coupe aux", r.Phrases);   // un seul mot du nom suffit
     }
 
     [Fact]
@@ -109,6 +110,6 @@ public class GrammarBuilderTests
     {
         var vide = new ObsSnapshot(Array.Empty<string>(), null, Array.Empty<string>(), Array.Empty<string>());
         var r = GrammarBuilder.Build(new AppSettings(), vide, Vocab);
-        Assert.Contains("régis lance l enregistrement", r.Phrases);
+        Assert.Contains("ok régis lance l enregistrement", r.Phrases);
     }
 }

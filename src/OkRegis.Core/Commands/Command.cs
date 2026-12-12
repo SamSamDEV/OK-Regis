@@ -7,4 +7,5 @@ public record Command(CommandKind Kind, string? Target);
 
 public enum ParseStatus { Ok, NoWakeWord, UnknownVerb, UnknownTarget, Disabled }
 
-public record ParseResult(ParseStatus Status, Command? Command);
+/// <param name="WakeSpan">Nombre de mots du début de la phrase qui forment l'appel (« ok » + nom) ; 0 s'il n'y a pas d'appel valide.</param>
+public record ParseResult(ParseStatus Status, Command? Command, int WakeSpan = 0);

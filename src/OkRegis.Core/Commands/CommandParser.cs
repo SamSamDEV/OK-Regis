@@ -23,11 +23,14 @@ public class CommandParser
     {
         var words = Normalizer.Normalize(heardText).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
 
-        // 1. mot d'appel : [ok|hey] <nom>  (le nom peut aussi être dit en formes parlées : "R2" → "r deux")
-        var start = words.Count > 0 && _pack.WakeWords.Contains(words[0]) ? 1 : 0;
+        // 1. mot d'appel OBLIGATOIRE : « ok » ou « hey » (« oye » en espagnol), puis le nom de l'assistant.
+        //    (le nom peut aussi être dit en formes parlées : "R2" → "r deux"). Le nom seul ne suffit plus.
+        if (words.Count == 0 || !_pack.WakeWords.Contains(words[0])) return new ParseResult(ParseStatus.NoWakeWord, null);
+        const int start = 1;
         var wakeLength = MatchWakeWord(words, start);
         if (wakeLength == 0) return new ParseResult(ParseStatus.NoWakeWord, null);
-        var rest = words.Skip(start + wakeLength).ToList();
+        var wakeSpan = start + wakeLength;
+        var rest = words.Skip(wakeSpan).ToList();
         var restText = string.Join(' ', rest);
 
         // 2. enregistrement / stream (phrase fixe)
@@ -35,8 +38,8 @@ public class CommandParser
         {
             if (restText != phrase) continue;
             return _settings.IsEnabled(kind)
-                ? new ParseResult(ParseStatus.Ok, new Command(kind, null))
-                : new ParseResult(ParseStatus.Disabled, null);
+                ? new ParseResult(ParseStatus.Ok, new Command(kind, null), wakeSpan)
+                : new ParseResult(ParseStatus.Disabled, null, wakeSpan);
         }
 
         // 3. verbe + cible (le verbe le plus long d'abord)
@@ -44,7 +47,7 @@ public class CommandParser
         {
             var verbWords = verb.Split(' ');
             if (rest.Count < verbWords.Length || !rest.Take(verbWords.Length).SequenceEqual(verbWords)) continue;
-            if (!_settings.IsEnabled(kind)) return new ParseResult(ParseStatus.Disabled, null);
+            if (!_settings.IsEnabled(kind)) return new ParseResult(ParseStatus.Disabled, null, wakeSpan);
 
             var targetWords = rest.Skip(verbWords.Length).SkipWhile(_pack.Articles.Contains).ToList();
             var candidates = pool switch
@@ -55,10 +58,10 @@ public class CommandParser
             };
             var target = FindTarget(string.Join(' ', targetWords), candidates);
             return target is null
-                ? new ParseResult(ParseStatus.UnknownTarget, null)
-                : new ParseResult(ParseStatus.Ok, new Command(kind, target));
+                ? new ParseResult(ParseStatus.UnknownTarget, null, wakeSpan)
+                : new ParseResult(ParseStatus.Ok, new Command(kind, target), wakeSpan);
         }
-        return new ParseResult(ParseStatus.UnknownVerb, null);
+        return new ParseResult(ParseStatus.UnknownVerb, null, wakeSpan);
     }
 
     // Renvoie le nombre de mots du nom de l'assistant au début de la phrase (0 = pas trouvé).

@@ -60,18 +60,18 @@ public class OrchestratorTests
     public void Phrase_comprise_execute_repond_et_journalise()
     {
         _watcher.RaiseStarted();
-        _mic.Say("régis mets lol");
+        _mic.Say("ok régis mets lol");
         Assert.Contains("scene LoL", _obs.Calls);
         Assert.Single(_voice.Said);
         Assert.True(_o.History.Last().Success);
-        Assert.Equal("régis mets lol", _o.LastHeard);
+        Assert.Equal("ok régis mets lol", _o.LastHeard);
     }
 
     [Fact]
     public void Confiance_trop_basse_ne_fait_rien()
     {
         _watcher.RaiseStarted();
-        _mic.Say("régis mets lol", 0.3);
+        _mic.Say("ok régis mets lol", 0.3);
         Assert.DoesNotContain("scene LoL", _obs.Calls);
         Assert.False(_o.History.Last().Success);
         Assert.Empty(_voice.Said);
@@ -81,7 +81,7 @@ public class OrchestratorTests
     public void Le_micro_est_coupe_pendant_que_regis_parle_puis_rouvert()
     {
         _watcher.RaiseStarted();
-        _mic.Say("régis mets lol");
+        _mic.Say("ok régis mets lol");
         Assert.True(_voice.MicMutedWhileSpeaking);
         Assert.False(_mic.Muted);
     }
@@ -106,7 +106,7 @@ public class OrchestratorTests
     {
         _watcher.RaiseStarted();
         _obs.FailWith = new InvalidOperationException("OBS fermé");
-        _mic.Say("régis mets lol");
+        _mic.Say("ok régis mets lol");
         Assert.False(_o.History.Last().Success);
     }
 
@@ -207,7 +207,7 @@ public class OrchestratorTests
     public void Historique_limite_a_200()
     {
         _watcher.RaiseStarted();
-        for (var i = 0; i < 250; i++) _mic.Say("régis mets lol");
+        for (var i = 0; i < 250; i++) _mic.Say("ok régis mets lol");
         Assert.Equal(200, _o.History.Count);
     }
 

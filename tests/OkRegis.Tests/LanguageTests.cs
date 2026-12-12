@@ -19,18 +19,18 @@ public class LanguageTests
     }
 
     [Theory]
-    [InlineData("regis switch to lol", CommandKind.SwitchScene, "LoL")]
+    [InlineData("ok regis switch to lol", CommandKind.SwitchScene, "LoL")]
     [InlineData("ok regis go to cs2", CommandKind.SwitchScene, "CS2")]
     [InlineData("hey regis show afk", CommandKind.ShowSource, "AFK")]
-    [InlineData("regis hide the chat", CommandKind.HideSource, "Chat")]
-    [InlineData("regis mute discord", CommandKind.Mute, "Discord")]
-    [InlineData("regis unmute spotify", CommandKind.Unmute, "Spotify")]
-    [InlineData("regis mute the mic", CommandKind.Mute, "Mic/Aux")]
-    [InlineData("regis lower spotify", CommandKind.VolumeDown, "Spotify")]
-    [InlineData("regis raise discord", CommandKind.VolumeUp, "Discord")]
-    [InlineData("regis start recording", CommandKind.RecordStart, null)]
-    [InlineData("regis stop the recording", CommandKind.RecordStop, null)]
-    [InlineData("regis pause recording", CommandKind.RecordPause, null)]
+    [InlineData("ok regis hide the chat", CommandKind.HideSource, "Chat")]
+    [InlineData("ok regis mute discord", CommandKind.Mute, "Discord")]
+    [InlineData("ok regis unmute spotify", CommandKind.Unmute, "Spotify")]
+    [InlineData("ok regis mute the mic", CommandKind.Mute, "Mic/Aux")]
+    [InlineData("ok regis lower spotify", CommandKind.VolumeDown, "Spotify")]
+    [InlineData("ok regis raise discord", CommandKind.VolumeUp, "Discord")]
+    [InlineData("ok regis start recording", CommandKind.RecordStart, null)]
+    [InlineData("ok regis stop the recording", CommandKind.RecordStop, null)]
+    [InlineData("ok regis pause recording", CommandKind.RecordPause, null)]
     public void Anglais(string heard, CommandKind kind, string? target)
     {
         var r = Parse(Language.English, heard);
@@ -40,16 +40,16 @@ public class LanguageTests
     }
 
     [Theory]
-    [InlineData("regis cambia a lol", CommandKind.SwitchScene, "LoL")]
+    [InlineData("ok regis cambia a lol", CommandKind.SwitchScene, "LoL")]
     [InlineData("oye regis oculta afk", CommandKind.HideSource, "AFK")]
-    [InlineData("regis muestra el chat", CommandKind.ShowSource, "Chat")]
-    [InlineData("regis silencia discord", CommandKind.Mute, "Discord")]
-    [InlineData("regis silencia el micro", CommandKind.Mute, "Mic/Aux")]
-    [InlineData("regis sube spotify", CommandKind.VolumeUp, "Spotify")]
-    [InlineData("regis baja discord", CommandKind.VolumeDown, "Discord")]
-    [InlineData("regis empieza a grabar", CommandKind.RecordStart, null)]
-    [InlineData("regis para de grabar", CommandKind.RecordStop, null)]
-    [InlineData("regis pausa la grabadora", CommandKind.RecordPause, null)]
+    [InlineData("ok regis muestra el chat", CommandKind.ShowSource, "Chat")]
+    [InlineData("ok regis silencia discord", CommandKind.Mute, "Discord")]
+    [InlineData("ok regis silencia el micro", CommandKind.Mute, "Mic/Aux")]
+    [InlineData("ok regis sube spotify", CommandKind.VolumeUp, "Spotify")]
+    [InlineData("ok regis baja discord", CommandKind.VolumeDown, "Discord")]
+    [InlineData("ok regis empieza a grabar", CommandKind.RecordStart, null)]
+    [InlineData("ok regis para de grabar", CommandKind.RecordStop, null)]
+    [InlineData("ok regis pausa la grabadora", CommandKind.RecordPause, null)]
     public void Espagnol(string heard, CommandKind kind, string? target)
     {
         var r = Parse(Language.Spanish, heard);
@@ -61,15 +61,15 @@ public class LanguageTests
     [Fact]
     public void Les_verbes_d_une_autre_langue_ne_marchent_pas()
     {
-        Assert.Equal(ParseStatus.UnknownVerb, Parse(Language.English, "regis mets lol").Status);
-        Assert.Equal(ParseStatus.UnknownVerb, Parse(Language.French, "regis switch to lol").Status);
+        Assert.Equal(ParseStatus.UnknownVerb, Parse(Language.English, "ok regis mets lol").Status);
+        Assert.Equal(ParseStatus.UnknownVerb, Parse(Language.French, "ok regis switch to lol").Status);
     }
 
     [Fact]
     public void Le_stream_reste_desactive_par_defaut_dans_toutes_les_langues()
     {
-        Assert.Equal(ParseStatus.Disabled, Parse(Language.English, "regis start streaming").Status);
-        Assert.Equal(ParseStatus.Disabled, Parse(Language.Spanish, "regis inicia el stream").Status);
+        Assert.Equal(ParseStatus.Disabled, Parse(Language.English, "ok regis start streaming").Status);
+        Assert.Equal(ParseStatus.Disabled, Parse(Language.Spanish, "ok regis inicia el stream").Status);
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public class LanguageTests
         var vocab = new Vocabulary(new[] { "regis", "ok", "hey", "switch", "to", "mute", "the", "lol", "spotify", "mic", "aux" }, Language.English);
         var s = new AppSettings { Language = Language.English };
         var r = GrammarBuilder.Build(s, Snap, vocab);
-        Assert.Contains("regis switch to lol", r.Phrases);
+        Assert.Contains("ok regis switch to lol", r.Phrases);
         Assert.Contains("hey regis mute spotify", r.Phrases);
-        Assert.Contains("regis mute the mic", r.Phrases);
+        Assert.Contains("ok regis mute the mic", r.Phrases);
         Assert.DoesNotContain(r.Phrases, p => p.Contains("mets"));
     }
 
@@ -165,9 +165,9 @@ public class LanguageTests
 
     // « unmute » n'existe pas dans les modèles : « un mute » (deux mots connus) le remplace.
     [Theory]
-    [InlineData(Language.French, "regis un mute discord")]
-    [InlineData(Language.English, "regis un mute discord")]
-    [InlineData(Language.Spanish, "regis un mute discord")]
+    [InlineData(Language.French, "ok regis un mute discord")]
+    [InlineData(Language.English, "ok regis un mute discord")]
+    [InlineData(Language.Spanish, "ok regis un mute discord")]
     public void Un_mute_en_deux_mots_est_compris(Language language, string heard)
         => Assert.Equal(CommandKind.Unmute, Parse(language, heard).Command!.Kind);
 
