@@ -53,9 +53,20 @@ Source: "staging\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recurs
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
-[Registry]
-; à la désinstallation, on retire aussi le démarrage automatique créé par l'appli
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "OK-Regis"; Flags: uninsdeletevalue
-
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// À la désinstallation, on retire le démarrage automatique créé par l'appli, MAIS seulement s'il pointe vers la copie
+// qu'on désinstalle : une autre copie d'OK Régis (par exemple un dossier de développement) garde le sien.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Value: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'OK-Regis', Value) then
+      if CompareText(Value, '"' + ExpandConstant('{app}\{#AppExe}') + '"') = 0 then
+        RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'OK-Regis');
+  end;
+end;
